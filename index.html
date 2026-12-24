@@ -81,7 +81,7 @@
   }
   .card-back .deco { font-size:30px; animation:hueSpin 9s linear infinite; }
   .card-back h2 { font-size:clamp(24px,6.4vw,32px); color:#a4133c; line-height:1.3; }
-  .card-back .letter { font-size:clamp(16px,4.4vw,19px); line-height:1.75; color:#5b3350; }
+  .card-back .letter { font-size:clamp(15px,4.1vw,18px); line-height:1.65; color:#5b3350; }
   .card-back .letter b { color:#a4133c; }
   .card-back .sign { font-size:17px; font-weight:700; color:#7a4a21; }
   #openBtn {
@@ -161,7 +161,7 @@
       <div class="tree">🎄</div>
       <h1>Giáng Sinh<br>An Lành</h1>
       <div class="to" id="cardTo">Thiệp gửi mẹ Dung, Nem &amp; Bắp</div>
-      <div class="names">Đình Phong (Nem) • Ngọc Dương (Bắp)</div>
+      <div class="names">Đình Phong (Nem) • Ngọc Dương (Bắp)<br>Cả nhà mình thương nhau thật nhiều</div>
       <div class="tap-hint">Chạm vào thiệp để mở</div>
     </div>
     <div class="card-face card-back">
@@ -170,10 +170,13 @@
       <p class="letter">
         Giáng Sinh này, bố chỉ mong nhà mình luôn
         <b>khỏe mạnh, ấm áp</b> và cười thật nhiều bên nhau.<br>
+        Cảm ơn <b>mẹ Dung</b> đã vất vả chăm lo cho bố và hai con,
+        để nhà mình lúc nào cũng đầy ắp yêu thương.<br>
         <b>Đình Phong</b> và <b>Ngọc Dương</b> ngoan, hay ăn chóng lớn,
-        học được bao điều hay nhé hai con.
+        học được bao điều hay nhé hai con. Bố tự hào về hai con lắm.<br>
+        Chỉ cần cả nhà quây quần bên nhau, với bố đã là món quà lớn nhất rồi.
       </p>
-      <div class="sign">Yêu cả nhà nhiều lắm!<br>— Bố Trung —</div>
+      <div class="sign">Yêu cả nhà nhất trên đời!<br>— Bố Trung —</div>
       <button id="openBtn">Mở quà xem chương trình 🎁</button>
     </div>
   </div>
@@ -204,14 +207,30 @@
   var params = new URLSearchParams(location.search);
   var TO   = params.get("to")   || "mẹ Dung, Nem và Bắp";
   var FROM = params.get("from") || "Bố Trung";
-  var MESSAGES = [
-    params.get("m1") || "Giáng Sinh an lành nhé " + TO,
-    params.get("m2") || "Bố yêu mẹ và hai con nhiều lắm",
-    params.get("m3") || "Đình Phong và Ngọc Dương ngoan, khỏe, hay ăn chóng lớn",
-    params.get("m4") || "Nem và Bắp luôn cười thật tươi nhé",
-    params.get("m5") || "Nhà mình luôn ấm áp bên nhau",
-    params.get("m6") || "Chúc cả nhà một mùa Noel hạnh phúc"
+  var DEFAULT_MESSAGES = [
+    "Giáng Sinh an lành nhé " + TO,
+    "Bố yêu mẹ và hai con nhiều lắm",
+    "Đình Phong và Ngọc Dương ngoan, khỏe, hay ăn chóng lớn",
+    "Nem và Bắp luôn cười thật tươi nhé",
+    "Nhà mình luôn ấm áp bên nhau",
+    "Chúc cả nhà một mùa Noel hạnh phúc",
+    "Cảm ơn mẹ Dung đã chăm lo cho cả nhà",
+    "Có mẹ và các con, nhà mình là nơi ấm nhất",
+    "Bố tự hào về Nem và Bắp lắm",
+    "Mỗi ngày bên nhau đều là một món quà",
+    "Chúc mẹ Dung luôn xinh đẹp, khỏe mạnh, bình an",
+    "Hai con là niềm vui lớn nhất của bố mẹ",
+    "Dù đi đâu, bố cũng nhớ nhà mình nhất",
+    "Mong cả nhà luôn khỏe, luôn cười, luôn bên nhau",
+    "Giáng Sinh này chỉ cần cả nhà quây quần là đủ",
+    "Yêu mẹ Dung, yêu Nem, yêu Bắp nhất trên đời",
+    "Nụ cười của các con làm bố hết mệt",
+    "Cả nhà mình thương nhau thật nhiều nhé"
   ];
+  var customMessages = ["m1","m2","m3","m4","m5","m6"]
+    .map(function (k) { return params.get(k); })
+    .filter(function (v) { return !!v; });
+  var MESSAGES = customMessages.length ? customMessages : DEFAULT_MESSAGES;
   document.title = "Quà Giáng Sinh cho " + TO;
   document.getElementById("cardTo").textContent = "Thiệp gửi " + TO;
   document.getElementById("signature").textContent = "— " + FROM + " gửi " + TO + " —";

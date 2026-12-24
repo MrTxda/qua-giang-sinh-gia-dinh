@@ -25,7 +25,7 @@
   }
   #cardWrap.hidden { opacity:0; transform:scale(1.12); pointer-events:none; }
   .card {
-    position:relative; width:min(420px, 92vw); height:min(580px, 86vh);
+    position:relative; width:min(420px, 92vw); height:min(620px, 92vh);
     transform-style:preserve-3d; transition:transform 1.1s cubic-bezier(.4,.1,.2,1);
     cursor:pointer;
   }
@@ -79,14 +79,15 @@
       linear-gradient(170deg, #fff8ea 0%, #ffeef4 55%, #e9f2ff 100%);
     color:#4a2340;
   }
-  .card-back .deco { font-size:30px; animation:hueSpin 9s linear infinite; }
-  .card-back h2 { font-size:clamp(24px,6.4vw,32px); color:#a4133c; line-height:1.3; }
-  .card-back .letter { font-size:clamp(15px,4.1vw,18px); line-height:1.65; color:#5b3350; }
+  .card-back { gap:11px; padding:26px 28px; }
+  .card-back .deco { font-size:24px; animation:hueSpin 9s linear infinite; }
+  .card-back h2 { font-size:clamp(22px,5.8vw,29px); color:#a4133c; line-height:1.3; }
+  .card-back .letter { font-size:clamp(14.5px,3.9vw,17px); line-height:1.55; color:#5b3350; }
   .card-back .letter b { color:#a4133c; }
-  .card-back .sign { font-size:17px; font-weight:700; color:#7a4a21; }
+  .card-back .sign { font-size:16px; line-height:1.45; font-weight:700; color:#7a4a21; }
   #openBtn {
-    margin-top:10px; border:none; cursor:pointer; border-radius:999px;
-    padding:15px 30px; font-size:17px; font-weight:800; color:#fff;
+    margin-top:4px; border:none; cursor:pointer; border-radius:999px;
+    padding:13px 26px; font-size:16px; font-weight:800; color:#fff;
     background:linear-gradient(90deg,#e63950,#ff7b54,#ffb703,#2ec4b6,#4361ee,#9d4edd,#e63950);
     background-size:300% 100%; animation:borderFlow 5s linear infinite;
     box-shadow:0 12px 30px rgba(230,57,80,.45);

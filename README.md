@@ -9,6 +9,12 @@ Trang quà Giáng Sinh một file `index.html`:
 
 Làm theo cảm hứng từ trang "chữ rơi" của Harumi Gifts Box, nội dung lời chúc tự viết riêng cho gia đình.
 
+## Mã QR gửi tặng
+
+![Mã QR quà Giáng Sinh](qr-giang-sinh.png)
+
+Quét mã là mở thẳng trang quà online.
+
 ## Chạy thử
 
 Mở thẳng `index.html` bằng trình duyệt, hoặc xem bản online trên GitHub Pages:

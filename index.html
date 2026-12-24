@@ -109,13 +109,45 @@
     text-shadow:0 1px 8px rgba(0,0,0,.8);
   }
   #hint.show { opacity:1; }
-  #musicBtn {
-    position:fixed; top:16px; right:16px; z-index:20;
+  /* ================= TÙY CHỈNH NHẠC + MÀU ================= */
+  #controls { position:fixed; top:16px; right:16px; z-index:30; display:flex; gap:10px; }
+  .ctlBtn {
     width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
     background:rgba(10,18,40,.55); color:#fff; font-size:20px; cursor:pointer;
-    display:none; align-items:center; justify-content:center; backdrop-filter:blur(4px);
+    display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px);
   }
-  #musicBtn.show { display:flex; }
+  .ctlBtn:active { transform:scale(.95); }
+  #panel {
+    position:fixed; top:72px; right:16px; z-index:31; width:min(300px, calc(100vw - 32px));
+    background:rgba(10,16,38,.92); border:1px solid rgba(255,255,255,.22); border-radius:18px;
+    padding:16px; backdrop-filter:blur(10px); box-shadow:0 24px 60px rgba(0,0,0,.6);
+    opacity:0; transform:translateY(-8px); pointer-events:none; transition:opacity .25s ease, transform .25s ease;
+  }
+  #panel.show { opacity:1; transform:translateY(0); pointer-events:auto; }
+  #panel h3 { font-size:14px; letter-spacing:.6px; text-transform:uppercase; color:#ffe9a8; margin:6px 2px 10px; }
+  #panel h3:first-child { margin-top:0; }
+  .optRow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .opt {
+    border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.07); color:#fff;
+    border-radius:999px; padding:8px 13px; font-size:14px; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:7px;
+  }
+  .opt.active { background:linear-gradient(90deg,#e63950,#ff7b54,#ffb703); border-color:transparent;
+    box-shadow:0 6px 18px rgba(230,57,80,.45); }
+  .swatch { width:16px; height:16px; border-radius:50%; border:1px solid rgba(255,255,255,.5); flex:none; }
+  #copyBtn {
+    width:100%; border:none; cursor:pointer; border-radius:12px; padding:12px;
+    font-size:15px; font-weight:800; color:#231303;
+    background:linear-gradient(90deg,#ffd166,#ffb703);
+  }
+  #panel .note { font-size:12.5px; color:rgba(219,231,255,.75); line-height:1.5; margin-top:9px; }
+  #toast {
+    position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(8px); z-index:40;
+    background:rgba(10,16,38,.94); color:#ffe9a8; border:1px solid rgba(255,209,102,.5);
+    padding:11px 18px; border-radius:999px; font-size:14px; font-weight:700; pointer-events:none;
+    opacity:0; transition:opacity .3s ease, transform .3s ease; white-space:nowrap;
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
@@ -149,7 +181,20 @@
 
 <div id="hint">Di chuột hoặc kéo để xoay, lật cả đường hầm chữ</div>
 <div id="signature"></div>
-<button id="musicBtn" title="Bật / tắt nhạc" aria-label="Bật / tắt nhạc">♪</button>
+
+<div id="controls">
+  <button class="ctlBtn" id="themeBtn" title="Tùy chỉnh màu sắc" aria-label="Tùy chỉnh màu sắc">🎨</button>
+  <button class="ctlBtn" id="musicBtn" title="Tùy chỉnh chọn nhạc" aria-label="Tùy chỉnh chọn nhạc">♪</button>
+</div>
+<div id="panel">
+  <h3>🎵 Chọn nhạc</h3>
+  <div class="optRow" id="songOpts"></div>
+  <h3>🎨 Màu sắc</h3>
+  <div class="optRow" id="themeOpts"></div>
+  <button id="copyBtn">Sao chép link đã tùy chỉnh</button>
+  <div class="note">Chọn nhạc/màu xong, sao chép link này gửi đi là người nhận mở đúng bản anh đã chọn.</div>
+</div>
+<div id="toast"></div>
 
 <script>
 (function () {
@@ -193,7 +238,7 @@
   /* ===== Đường hầm chữ (kiểu trang gốc) =====
      Người xem ở trong một đường hầm chữ: chữ/tim ở xa gần điểm tụ, bay tiến về phía
      người xem, lớn dần rồi vụt qua các mép màn hình. Di/kéo chuột xoay-lật cả đường hầm
-     tự do 360° (qua cạnh mỏng rồi sang mặt sau ngược gương), thả ra thì dừng, không quán tính.
+     tự do 360° (chữ mỏng dần thành cạnh khi xoay ngang nhưng không bao giờ ngược gương), thả ra thì dừng, không quán tính.
      Không chạm gì thì đường hầm lắc qua lại chậm theo hình sin. */
   var stars = [], snow = [], texts = [], hearts = [], bursts = [];
 
@@ -265,7 +310,7 @@
     if (!dragging) return;
     var dx = x - lastX, dy = y - lastY;
     lastX = x; lastY = y;
-    targetRotY += dx * 0.011;            // kéo ~15% chiều ngang màn hình là tới mặt sau
+    targetRotY += dx * 0.011;            // kéo ~15% chiều ngang màn hình là xoay nửa vòng
     targetRotX += dy * 0.008;            // kéo dọc lật nhào tự do, không giới hạn góc
   }
   function pointerUp() { dragging = false; }
@@ -283,9 +328,10 @@
   canvas.addEventListener("touchmove", function (e) { pointerMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
   canvas.addEventListener("touchend", pointerUp);
 
-  /* ===== Nhạc Jingle Bells tự phát bằng WebAudio (không cần file nhạc) ===== */
-  var audioCtx = null, musicOn = false, musicTimer = null;
-  var NOTE = { C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88, C5:523.25 };
+  /* ===== Nhạc Noel tự phát bằng WebAudio (không cần file nhạc), chọn bài tùy ý ===== */
+  var audioCtx = null, musicOn = false, schedTimer = null, noteIdx = 0, nextNoteAt = 0;
+  var NOTE = { C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+               C5:523.25, D5:587.33, E5:659.25, F5:698.46 };
   var MELODY = [
     ["E4",1],["E4",1],["E4",2],["E4",1],["E4",1],["E4",2],
     ["E4",1],["G4",1],["C4",1.5],["D4",0.5],["E4",4],
@@ -296,14 +342,37 @@
     ["F4",1],["F4",1],["F4",1.5],["F4",0.5],["F4",1],["E4",1],["E4",1],["E4",0.5],["E4",0.5],
     ["G4",1],["G4",1],["F4",1],["D4",1],["C4",4]
   ];
-  var BEAT = 0.34;
+  var SONGS = {
+    jingle: { name: "Jingle Bells", beat: 0.34, notes: MELODY },
+    wish: { name: "We Wish You a Merry Christmas", beat: 0.36, notes: [
+      ["G4",1],["C5",1],["C5",1],["D5",1],["C5",1],["B4",1],["A4",2],
+      ["A4",1],["D5",1],["D5",1],["E5",1],["D5",1],["C5",1],["B4",2],
+      ["G4",1],["E5",1],["E5",1],["F5",1],["E5",1],["D5",1],["C5",2],
+      ["A4",1],["G4",1],["A4",1],["D5",1],["B4",1],["C5",3]
+    ]},
+    silent: { name: "Silent Night", beat: 0.5, notes: [
+      ["G4",1.5],["A4",0.5],["G4",1],["E4",3],
+      ["G4",1.5],["A4",0.5],["G4",1],["E4",3],
+      ["D5",2],["D5",1],["B4",3],
+      ["C5",2],["C5",1],["G4",3],
+      ["A4",2],["A4",1],["C5",1.5],["B4",0.5],["A4",1],["G4",1.5],["A4",0.5],["G4",1],["E4",3]
+    ]},
+    deck: { name: "Deck the Halls", beat: 0.32, notes: [
+      ["G4",1],["F4",1],["E4",1],["D4",1],["C4",1],["D4",1],["E4",1],["C4",2],
+      ["D4",1],["E4",1],["F4",1],["D4",1],["E4",2],["E4",2],
+      ["G4",1],["F4",1],["E4",1],["D4",1],["C4",1],["D4",1],["E4",1],["C4",2],
+      ["D4",1],["E4",1],["F4",1],["D4",1],["C4",3]
+    ]},
+    off: { name: "Tắt nhạc", beat: 0, notes: null }
+  };
+  var currentSong = SONGS[params.get("music")] ? params.get("music") : "jingle";
 
-  function playNote(freq, when, beats) {
+  function playNote(freq, when, beats, beat) {
     var osc = audioCtx.createOscillator();
     var gain = audioCtx.createGain();
     osc.type = "triangle";
     osc.frequency.value = freq;
-    var dur = beats * BEAT;
+    var dur = beats * beat;
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(0.22, when + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(dur - 0.04, 0.08));
@@ -320,38 +389,172 @@
     bell.start(when); bell.stop(when + Math.min(dur, 0.5) + 0.05);
   }
 
-  function playMelody() {
+  // Lên lịch từng nốt một đoạn ngắn phía trước, để đổi bài là nghe bài mới ngay, không chồng tiếng.
+  function schedulerTick() {
     if (!audioCtx || !musicOn) return;
-    var when = audioCtx.currentTime + 0.08;
-    var total = 0;
-    MELODY.forEach(function (n) {
-      playNote(NOTE[n[0]], when + total * BEAT, n[1]);
-      total += n[1];
-    });
-    musicTimer = setTimeout(playMelody, (total * BEAT + 1.2) * 1000);
+    var song = SONGS[currentSong];
+    if (!song || !song.notes) return;
+    while (nextNoteAt < audioCtx.currentTime + 0.35) {
+      var n = song.notes[noteIdx];
+      playNote(NOTE[n[0]], Math.max(nextNoteAt, audioCtx.currentTime + 0.02), n[1], song.beat);
+      nextNoteAt += n[1] * song.beat;
+      noteIdx++;
+      if (noteIdx >= song.notes.length) { noteIdx = 0; nextNoteAt += 1.2; }
+    }
   }
 
   function startMusic() {
+    if (currentSong === "off") { updateMusicBtn(); return; }
     if (!audioCtx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       audioCtx = new AC();
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
-    if (!musicOn) { musicOn = true; playMelody(); }
+    if (!musicOn) {
+      musicOn = true;
+      noteIdx = 0;
+      nextNoteAt = audioCtx.currentTime + 0.08;
+      schedTimer = setInterval(schedulerTick, 180);
+      schedulerTick();
+    }
     updateMusicBtn();
   }
   function stopMusic() {
     musicOn = false;
-    if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
+    if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
     if (audioCtx) audioCtx.suspend();
     updateMusicBtn();
   }
   var musicBtn = document.getElementById("musicBtn");
-  function updateMusicBtn() { musicBtn.textContent = musicOn ? "♪" : "✕"; musicBtn.style.opacity = musicOn ? "1" : ".65"; }
-  musicBtn.addEventListener("click", function (e) {
+  function updateMusicBtn() {
+    musicBtn.textContent = currentSong === "off" ? "✕" : "♪";
+    musicBtn.style.opacity = currentSong === "off" ? ".65" : "1";
+  }
+
+  /* ===== Tùy chỉnh màu sắc ===== */
+  var THEMES = {
+    rainbow: { name: "Cầu vồng đổi màu", swatch: "linear-gradient(90deg,#ff5d73,#ffb703,#2ec4b6,#4361ee,#9d4edd)", bg: null },
+    pink:    { name: "Hồng lãng mạn", swatch: "linear-gradient(90deg,#ff8fab,#ffc2d4,#ff5d8f)", bg: 325 },
+    gold:    { name: "Vàng Noel", swatch: "linear-gradient(90deg,#ffd166,#ffb703,#fff3c4)", bg: 32 },
+    mint:    { name: "Xanh ngọc", swatch: "linear-gradient(90deg,#2ec4b6,#8be9c9,#4361ee)", bg: 168 },
+    purple:  { name: "Tím mộng mơ", swatch: "linear-gradient(90deg,#9d4edd,#c39bff,#ff8fab)", bg: 268 },
+    noel:    { name: "Đỏ xanh Giáng Sinh", swatch: "linear-gradient(90deg,#e63950,#2a9d4a,#ffd166)", bg: 222 }
+  };
+  var currentTheme = THEMES[params.get("theme")] ? params.get("theme") : "rainbow";
+
+  function themeHue(offset, time) {        // offset 0..1: vị trí màu riêng của từng vật
+    var drift = Math.sin(time * 0.5 + offset * 6.28) * 7;
+    switch (currentTheme) {
+      case "pink":   return 318 + offset * 42 + drift;
+      case "gold":   return 34 + offset * 22 + drift * 0.6;
+      case "mint":   return 145 + offset * 55 + drift;
+      case "purple": return 255 + offset * 55 + drift;
+      case "noel":   return [352, 140, 44][Math.floor(offset * 3) % 3] + (offset * 3 % 1) * 14 + drift * 0.5;
+      default:       return offset * 360 + time * 45;   // cầu vồng chuyển sắc liên tục
+    }
+  }
+  function themeColor(offset, time, sat, light) {
+    var hue = ((themeHue(offset, time) % 360) + 360) % 360;
+    return "hsl(" + hue.toFixed(0) + ", " + sat + "%, " + light + "%)";
+  }
+  function themeBgHue(time) {
+    var base = THEMES[currentTheme].bg;
+    return base === null ? 228 + Math.sin(time * 0.11) * 42
+                         : base + Math.sin(time * 0.11) * 14;
+  }
+
+  /* ===== Bảng tùy chỉnh: chọn nhạc, chọn màu, sao chép link đã chọn ===== */
+  var panel = document.getElementById("panel");
+  var toast = document.getElementById("toast");
+  var toastTimer = null;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2600);
+  }
+  function syncUrl() {
+    params.set("music", currentSong);
+    params.set("theme", currentTheme);
+    try { history.replaceState(null, "", location.pathname + "?" + params.toString()); } catch (e) {}
+  }
+  function markActive(containerId, key) {
+    var btns = document.getElementById(containerId).children;
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("active", btns[i].getAttribute("data-key") === key);
+    }
+  }
+  function selectSong(key) {
+    currentSong = key;
+    syncUrl();
+    markActive("songOpts", key);
+    if (key === "off") { stopMusic(); showToast("Đã tắt nhạc"); return; }
+    if (audioCtx && musicOn) {           // đang phát: chuyển bài ngay
+      noteIdx = 0;
+      nextNoteAt = audioCtx.currentTime + 0.06;
+    } else {
+      startMusic();                      // chọn là nghe thử luôn
+    }
+    updateMusicBtn();
+    showToast("♪ " + SONGS[key].name);
+  }
+  function selectTheme(key) {
+    currentTheme = key;
+    syncUrl();
+    markActive("themeOpts", key);
+    showToast("🎨 " + THEMES[key].name);
+  }
+  (function buildPanel() {
+    var songBox = document.getElementById("songOpts");
+    Object.keys(SONGS).forEach(function (key) {
+      var b = document.createElement("button");
+      b.className = "opt";
+      b.setAttribute("data-key", key);
+      b.textContent = (key === "off" ? "✕ " : "♪ ") + SONGS[key].name;
+      b.addEventListener("click", function (e) { e.stopPropagation(); selectSong(key); });
+      songBox.appendChild(b);
+    });
+    var themeBox = document.getElementById("themeOpts");
+    Object.keys(THEMES).forEach(function (key) {
+      var b = document.createElement("button");
+      b.className = "opt";
+      b.setAttribute("data-key", key);
+      var sw = document.createElement("span");
+      sw.className = "swatch";
+      sw.style.background = THEMES[key].swatch;
+      b.appendChild(sw);
+      b.appendChild(document.createTextNode(THEMES[key].name));
+      b.addEventListener("click", function (e) { e.stopPropagation(); selectTheme(key); });
+      themeBox.appendChild(b);
+    });
+    markActive("songOpts", currentSong);
+    markActive("themeOpts", currentTheme);
+    updateMusicBtn();
+  })();
+  function togglePanel(e) {
+    if (e) e.stopPropagation();
+    panel.classList.toggle("show");
+  }
+  musicBtn.addEventListener("click", togglePanel);
+  document.getElementById("themeBtn").addEventListener("click", togglePanel);
+  panel.addEventListener("click", function (e) { e.stopPropagation(); });
+  document.addEventListener("click", function () { panel.classList.remove("show"); });
+  document.getElementById("copyBtn").addEventListener("click", function (e) {
     e.stopPropagation();
-    if (musicOn) stopMusic(); else startMusic();
+    syncUrl();
+    var link = location.href;
+    function done() { showToast("Đã sao chép link, gửi đi là đúng nhạc/màu đã chọn"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { showToast(link); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = link;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (err) { showToast(link); }
+      document.body.removeChild(ta);
+    }
   });
 
   /* ===== Thiệp -> mở quà ===== */
@@ -368,7 +571,6 @@
     var hint = document.getElementById("hint");
     hint.classList.add("show");
     setTimeout(function () { hint.classList.remove("show"); }, 7000);
-    musicBtn.classList.add("show");
     startMusic();
     for (var i = 0; i < 52; i++) {
       bursts.push({ x: W / 2, y: H / 2, vx: rand(-280, 280), vy: rand(-360, 60),
@@ -384,7 +586,6 @@
     var dt = Math.min((ts - lastTs) / 1000, 0.05);
     lastTs = ts;
     var time = (ts - startTime) / 1000;
-    var hueShift = time * 45;   // hiệu ứng đổi màu: toàn cảnh chuyển sắc liên tục
 
     // Góc nhìn đuổi theo hướng kéo/di chuột cho mượt; thả ra dừng tại đó, không quán tính.
     var ease = 1 - Math.exp(-dt * 9);
@@ -399,7 +600,7 @@
     var cosX = Math.cos(viewX), sinX = Math.sin(viewX);
 
     // nền đêm đổi màu nhẹ theo thời gian (xanh -> tím -> ngọc -> xanh)
-    var bgHue = 228 + Math.sin(time * 0.11) * 42;
+    var bgHue = themeBgHue(time);   // nền theo tông màu đã chọn
     var bg = ctx.createRadialGradient(W / 2, H * 0.38, 60, W / 2, H / 2, Math.max(W, H) * 0.85);
     bg.addColorStop(0, "hsl(" + bgHue + ", 62%, 17%)");
     bg.addColorStop(0.55, "hsl(" + (bgHue + 18) + ", 66%, 9%)");
@@ -411,7 +612,7 @@
     stars.forEach(function (st) {
       var a = 0.35 + 0.65 * Math.abs(Math.sin(time * st.sp + st.tw));
       ctx.globalAlpha = a;
-      ctx.fillStyle = "hsl(" + ((st.hue + hueShift) % 360) + ", 90%, 86%)";
+      ctx.fillStyle = themeColor(st.hue / 360, time, 90, 86);
       ctx.beginPath();
       ctx.arc(st.x * W - sinY * 34, st.y * H - sinX * 22, st.r, 0, Math.PI * 2);
       ctx.fill();
@@ -431,8 +632,8 @@
     ctx.shadowBlur = 0;
 
     // Bay xuyên đường hầm: chữ/tim tiến về phía người xem, qua khỏi camera thì sinh lại ở xa.
-    // Cả đường hầm xoay/lật theo viewY/viewX; mặt chữ là mặt phẳng hai mặt:
-    // xoay tới cạnh thì chữ mỏng thành đường, qua nữa thì thấy mặt sau ngược gương.
+    // Cả đường hầm xoay/lật theo viewY/viewX; xoay tới cạnh thì chữ mỏng thành đường,
+    // qua nữa chữ mở lại và vẫn đọc đúng (không ngược gương).
     var items = [];
     texts.forEach(function (o) { items.push({ kind: "text", o: o }); });
     hearts.forEach(function (o) { items.push({ kind: "heart", o: o }); });
@@ -463,14 +664,15 @@
       if (o.z > 1.75) alpha *= Math.max(0, (2.3 - o.z) / 0.55);       // hiện dần từ xa
       if (it.depth < 0.95) alpha *= Math.max(0, (it.depth - 0.38) / 0.57); // mờ khi vụt qua
       if (!opened) alpha *= 0.55;            // sau thiệp thì mờ hơn, mở quà mới rực
-      // Mặt phẳng chữ hai mặt: nén ngang/dọc theo góc xoay, âm = mặt sau ngược gương.
-      var fx = Math.cos(viewY + o.yaw);
-      var fy = Math.cos(viewX + o.pitch);
-      alpha *= 0.3 + 0.7 * Math.abs(fx);
+      // Mặt phẳng chữ nén ngang/dọc theo góc xoay (mỏng dần thành cạnh khi xoay ngang),
+      // nhưng lấy trị tuyệt đối: chữ KHÔNG BAO GIỜ ngược gương, xoay vòng nào cũng đọc đúng.
+      var fx = Math.abs(Math.cos(viewY + o.yaw));
+      var fy = Math.abs(Math.cos(viewX + o.pitch));
+      alpha *= 0.3 + 0.7 * fx;
       var angle = roll - ((px - W / 2) / Math.max(W, 1)) * 0.45;
 
       if (it.kind === "heart") {
-        var hColor = "hsl(" + ((o.hue + hueShift * 0.7) % 360) + ", 95%, 68%)";
+        var hColor = themeColor((o.hue % 360) / 360, time, 95, 68);
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(angle);
@@ -479,7 +681,7 @@
         ctx.restore();
       } else {
         var fs = Math.max(9, Math.min(52, 17.5 * o.size * it.p * Math.min(1.2, W / 950 + 0.5)));
-        var color = "hsl(" + ((o.hue + hueShift) % 360) + ", 95%, 80%)";
+        var color = themeColor(o.hue / 360, time, 95, 80);
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(angle);
@@ -519,7 +721,7 @@
       b.life -= b.decay * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 420 * dt;
       drawHeart(b.x, b.y, b.size,
-        "hsl(" + ((b.hue + hueShift) % 360) + ", 95%, 72%)", Math.max(0, b.life));
+        themeColor(b.hue / 360, time, 95, 72), Math.max(0, b.life));
     });
 
     requestAnimationFrame(frame);

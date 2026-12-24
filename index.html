@@ -147,7 +147,7 @@
   </div>
 </div>
 
-<div id="hint">Kéo ngang để xoay không gian chữ • kéo dọc để nghiêng góc nhìn</div>
+<div id="hint">Di chuột hoặc kéo để xoay, lật cả đường hầm chữ</div>
 <div id="signature"></div>
 <button id="musicBtn" title="Bật / tắt nhạc" aria-label="Bật / tắt nhạc">♪</button>
 
@@ -190,9 +190,11 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  /* ===== Các lớp cảnh =====
-     Chữ và tim nằm trong không gian 3D thật: mỗi vật có x (ngang), y (rơi), z (sâu).
-     Kéo ngang = xoay cả không gian quanh trục đứng; kéo dọc = nghiêng góc nhìn. */
+  /* ===== Đường hầm chữ (kiểu trang gốc) =====
+     Người xem ở trong một đường hầm chữ: chữ/tim ở xa gần điểm tụ, bay tiến về phía
+     người xem, lớn dần rồi vụt qua các mép màn hình. Di/kéo chuột xoay-lật cả đường hầm
+     tự do 360° (qua cạnh mỏng rồi sang mặt sau ngược gương), thả ra thì dừng, không quán tính.
+     Không chạm gì thì đường hầm lắc qua lại chậm theo hình sin. */
   var stars = [], snow = [], texts = [], hearts = [], bursts = [];
 
   for (var i = 0; i < 160; i++) {
@@ -204,28 +206,35 @@
                 vy: rand(0.012, 0.045), sway: rand(0, Math.PI * 2), swaySp: rand(0.4, 1.2) });
   }
 
-  function newText(anywhere) {
+  // Tọa độ trong hầm: x ngang [-1.35,1.35], y dọc [-0.85,0.85], z sâu [-2.3 (sát camera), 2.3 (xa)].
+  // yaw/pitch theo vị trí: chữ ở vách trái/phải/trên/dưới nghiêng như dán trên vách hầm.
+  function tunnelPos(anywhere) {
+    var x = rand(-1.35, 1.35), y = rand(-0.85, 0.85);
     return {
-      msg: pick(MESSAGES),
-      x: rand(-1.3, 1.3),
-      z: rand(-0.95, 0.95),
-      y: anywhere ? rand(-0.15, 1.12) : rand(-0.5, -0.15),
-      vy: rand(0.016, 0.042),
-      hue: rand(0, 360),
-      size: rand(0.8, 1.2),
-      sway: rand(0, Math.PI * 2)
+      x: x, y: y,
+      z: anywhere ? rand(-2.3, 2.3) : rand(1.9, 2.3),
+      vz: rand(0.5, 0.95),                 // tốc độ bay về phía người xem
+      yaw: x * 0.55 + rand(-0.12, 0.12),
+      pitch: y * 0.45 + rand(-0.1, 0.1)
     };
   }
-  var TEXT_COUNT = Math.min(36, Math.max(20, Math.round(window.innerWidth / 32)));
+  function newText(anywhere) {
+    var o = tunnelPos(anywhere);
+    o.msg = pick(MESSAGES);
+    o.hue = rand(0, 360);
+    o.size = rand(0.8, 1.2);
+    return o;
+  }
+  var TEXT_COUNT = Math.min(44, Math.max(26, Math.round(window.innerWidth / 26)));
   for (var t = 0; t < TEXT_COUNT; t++) texts.push(newText(true));
 
   function newHeart(anywhere) {
-    return { x: rand(-1.3, 1.3), z: rand(-0.95, 0.95),
-             y: anywhere ? rand(0, 1.1) : rand(-0.4, -0.1),
-             vy: rand(0.018, 0.05), hue: rand(320, 390),
-             size: rand(0.8, 1.25), sway: rand(0, Math.PI * 2) };
+    var o = tunnelPos(anywhere);
+    o.hue = rand(320, 390);
+    o.size = rand(0.8, 1.25);
+    return o;
   }
-  for (var h = 0; h < 24; h++) hearts.push(newHeart(true));
+  for (var h = 0; h < 26; h++) hearts.push(newHeart(true));
 
   function drawHeart(x, y, size, color, alpha) {
     ctx.save();
@@ -241,23 +250,34 @@
     ctx.restore();
   }
 
-  /* ===== Xoay không gian: tự xoay chậm + kéo tay + quán tính ===== */
-  var rotY = 0, rotVel = 0, tilt = 0, dragging = false, lastX = 0, lastY = 0, opened = false;
+  /* ===== Xoay/lật đường hầm kiểu trang gốc =====
+     - Di chuột (không cần nhấn) cũng lái góc nhìn theo vị trí chuột.
+     - Kéo ngang/dọc: xoay/lật tự do 360°, độ nhạy cao, không khóa góc.
+     - Thả ra: dừng tại hướng đã kéo (chỉ trượt êm ngắn do làm mượt), không quán tính quay. */
+  var targetRotY = 0, targetRotX = 0;    // hướng người xem kéo tới
+  var rotY = 0, rotX = 0;                // hướng hiện tại, đuổi theo target cho mượt
+  var steerY = 0, steerX = 0;            // lái nhẹ theo vị trí chuột khi không kéo
+  var dragging = false, lastX = 0, lastY = 0, opened = false;
   var startTime = performance.now();
 
-  function pointerDown(x, y) { dragging = true; lastX = x; lastY = y; rotVel = 0; }
+  function pointerDown(x, y) { dragging = true; lastX = x; lastY = y; }
   function pointerMove(x, y) {
     if (!dragging) return;
     var dx = x - lastX, dy = y - lastY;
     lastX = x; lastY = y;
-    rotY += dx * 0.0055;                 // kéo ngang: xoay không gian chữ
-    rotVel = dx * 0.0055;
-    tilt = Math.max(-0.65, Math.min(0.65, tilt + dy * 0.003)); // kéo dọc: nghiêng
+    targetRotY += dx * 0.011;            // kéo ~15% chiều ngang màn hình là tới mặt sau
+    targetRotX += dy * 0.008;            // kéo dọc lật nhào tự do, không giới hạn góc
   }
   function pointerUp() { dragging = false; }
 
   canvas.addEventListener("mousedown", function (e) { pointerDown(e.clientX, e.clientY); });
-  window.addEventListener("mousemove", function (e) { pointerMove(e.clientX, e.clientY); });
+  window.addEventListener("mousemove", function (e) {
+    if (dragging) { pointerMove(e.clientX, e.clientY); return; }
+    if (opened) {                        // di chuột không nhấn cũng xoay góc nhìn
+      steerY = (e.clientX / Math.max(W, 1) - 0.5) * 1.15;
+      steerX = (e.clientY / Math.max(H, 1) - 0.5) * 0.75;
+    }
+  });
   window.addEventListener("mouseup", pointerUp);
   canvas.addEventListener("touchstart", function (e) { pointerDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
   canvas.addEventListener("touchmove", function (e) { pointerMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
@@ -366,9 +386,17 @@
     var time = (ts - startTime) / 1000;
     var hueShift = time * 45;   // hiệu ứng đổi màu: toàn cảnh chuyển sắc liên tục
 
-    if (!dragging) { rotY += rotVel; rotVel *= 0.95; }
-    rotY += dt * (opened ? 0.07 : 0.035);            // không gian tự xoay chậm
-    var cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    // Góc nhìn đuổi theo hướng kéo/di chuột cho mượt; thả ra dừng tại đó, không quán tính.
+    var ease = 1 - Math.exp(-dt * 9);
+    rotY += ((targetRotY + (dragging ? 0 : steerY)) - rotY) * ease;
+    rotX += ((targetRotX + (dragging ? 0 : steerX)) - rotX) * ease;
+    // Không chạm gì: đường hầm lắc qua lại chậm, chu kỳ ~9 giây, chữ nghiêng đổi chiều.
+    var swayPhase = time * Math.PI * 2 / 9;
+    var viewY = rotY + Math.sin(swayPhase) * 0.26;
+    var viewX = rotX + Math.sin(swayPhase + 1.3) * 0.14;
+    var roll = Math.sin(swayPhase) * 0.20;
+    var cosY = Math.cos(viewY), sinY = Math.sin(viewY);
+    var cosX = Math.cos(viewX), sinX = Math.sin(viewX);
 
     // nền đêm đổi màu nhẹ theo thời gian (xanh -> tím -> ngọc -> xanh)
     var bgHue = 228 + Math.sin(time * 0.11) * 42;
@@ -385,13 +413,13 @@
       ctx.globalAlpha = a;
       ctx.fillStyle = "hsl(" + ((st.hue + hueShift) % 360) + ", 90%, 86%)";
       ctx.beginPath();
-      ctx.arc(st.x * W - sinY * 20, st.y * H, st.r, 0, Math.PI * 2);
+      ctx.arc(st.x * W - sinY * 34, st.y * H - sinX * 22, st.r, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.globalAlpha = 1;
 
     // mặt trăng
-    var mx = W * 0.84 - sinY * 28, my = H * 0.14, mr = Math.min(W, H) * 0.045 + 16;
+    var mx = W * 0.84 - sinY * 64, my = H * 0.14 - sinX * 44, mr = Math.min(W, H) * 0.045 + 16;
     var moonGlow = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 3.2);
     moonGlow.addColorStop(0, "rgba(255,244,200,.5)");
     moonGlow.addColorStop(1, "rgba(255,244,200,0)");
@@ -402,40 +430,60 @@
     ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
     ctx.shadowBlur = 0;
 
-    // chiếu không gian 3D -> màn hình, vẽ từ xa tới gần
+    // Bay xuyên đường hầm: chữ/tim tiến về phía người xem, qua khỏi camera thì sinh lại ở xa.
+    // Cả đường hầm xoay/lật theo viewY/viewX; mặt chữ là mặt phẳng hai mặt:
+    // xoay tới cạnh thì chữ mỏng thành đường, qua nữa thì thấy mặt sau ngược gương.
     var items = [];
     texts.forEach(function (o) { items.push({ kind: "text", o: o }); });
     hearts.forEach(function (o) { items.push({ kind: "heart", o: o }); });
     items.forEach(function (it) {
       var o = it.o;
-      it.xR = o.x * cosY + o.z * sinY;       // xoay quanh trục đứng
-      it.zR = -o.x * sinY + o.z * cosY;      // độ sâu sau khi xoay (lớn = xa)
-      it.p = 1.7 / (1.7 + it.zR);            // phối cảnh: gần thì to, xa thì nhỏ
-    });
-    items.sort(function (a, b) { return b.zR - a.zR; });
-
-    items.forEach(function (it) {
-      var o = it.o;
-      o.y += o.vy * dt * (0.6 + it.p * 0.55);
-      o.sway += dt * 0.9;
-      if (o.y > 1.18) {
+      o.z -= o.vz * dt * (opened ? 1 : 0.55);
+      if (o.z < -2.35) {
         var fresh = it.kind === "text" ? newText(false) : newHeart(false);
         Object.keys(fresh).forEach(function (k) { o[k] = fresh[k]; });
       }
-      var px = W / 2 + it.xR * W * 0.40 * it.p + Math.sin(o.sway) * 10 * it.p;
-      var py = o.y * H + tilt * it.zR * H * 0.17;
-      var alpha = Math.max(0.12, Math.min(1, it.p * 0.92));
-      if (o.y < 0.02) alpha *= Math.max(0, (o.y + 0.25) / 0.27);
-      if (o.y > 1.02) alpha *= Math.max(0, (1.18 - o.y) / 0.16);
+      var y1 = o.y * cosX - o.z * sinX;      // lật quanh trục ngang
+      var z1 = o.y * sinX + o.z * cosX;
+      it.xR = o.x * cosY + z1 * sinY;        // xoay quanh trục đứng
+      it.yR = y1;
+      it.zR = -o.x * sinY + z1 * cosY;       // độ sâu sau khi xoay (lớn = xa)
+      it.depth = it.zR + 3.4;                // khoảng cách tới camera
+      it.p = 2.6 / Math.max(it.depth, 0.2);  // phối cảnh: gần thì to, xa thì nhỏ
+    });
+    items.sort(function (a, b) { return b.zR - a.zR; });
+
+    var unit = Math.min(W, H) * 0.66;
+    items.forEach(function (it) {
+      if (it.depth < 0.38) return;           // đã vụt qua sau lưng camera
+      var o = it.o;
+      var px = W / 2 + it.xR * unit * it.p;
+      var py = H / 2 + it.yR * unit * it.p;
+      var alpha = Math.min(1, it.p * 1.05);
+      if (o.z > 1.75) alpha *= Math.max(0, (2.3 - o.z) / 0.55);       // hiện dần từ xa
+      if (it.depth < 0.95) alpha *= Math.max(0, (it.depth - 0.38) / 0.57); // mờ khi vụt qua
       if (!opened) alpha *= 0.55;            // sau thiệp thì mờ hơn, mở quà mới rực
+      // Mặt phẳng chữ hai mặt: nén ngang/dọc theo góc xoay, âm = mặt sau ngược gương.
+      var fx = Math.cos(viewY + o.yaw);
+      var fy = Math.cos(viewX + o.pitch);
+      alpha *= 0.3 + 0.7 * Math.abs(fx);
+      var angle = roll - ((px - W / 2) / Math.max(W, 1)) * 0.45;
 
       if (it.kind === "heart") {
         var hColor = "hsl(" + ((o.hue + hueShift * 0.7) % 360) + ", 95%, 68%)";
-        drawHeart(px, py, (6 + 8 * it.p) * o.size, hColor, alpha * 0.95);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.scale(fx, fy);
+        drawHeart(0, 0, (5 + 8 * it.p) * o.size, hColor, alpha * 0.95);
+        ctx.restore();
       } else {
-        var fs = Math.max(10, Math.min(42, 17 * o.size * it.p * Math.min(1.2, W / 950 + 0.5)));
+        var fs = Math.max(9, Math.min(52, 17.5 * o.size * it.p * Math.min(1.2, W / 950 + 0.5)));
         var color = "hsl(" + ((o.hue + hueShift) % 360) + ", 95%, 80%)";
         ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.scale(fx, fy);
         ctx.globalAlpha = alpha;
         ctx.font = "700 " + fs.toFixed(1) + "px 'Segoe UI', system-ui, sans-serif";
         ctx.textAlign = "center";
@@ -443,11 +491,11 @@
         ctx.fillStyle = color;
         ctx.shadowColor = color;
         ctx.shadowBlur = 7 + it.p * 15;
-        ctx.fillText(o.msg, px, py);
+        ctx.fillText(o.msg, 0, 0);
         ctx.shadowBlur = 0;
         ctx.globalAlpha = alpha * 0.55;      // lõi trắng cho dễ đọc giữa màu rực
         ctx.fillStyle = "#ffffff";
-        ctx.fillText(o.msg, px, py);
+        ctx.fillText(o.msg, 0, 0);
         ctx.restore();
       }
     });
@@ -460,7 +508,7 @@
       ctx.globalAlpha = 0.55 + fl.r * 0.12;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(fl.x * W + Math.sin(fl.sway) * 16 - sinY * 34, fl.y * H, fl.r, 0, Math.PI * 2);
+      ctx.arc(fl.x * W + Math.sin(fl.sway) * 16 - sinY * 54, fl.y * H - sinX * 34, fl.r, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.globalAlpha = 1;

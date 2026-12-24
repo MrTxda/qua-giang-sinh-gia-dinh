@@ -3,8 +3,8 @@
 Trang quà Giáng Sinh một file `index.html`:
 
 1. **Thiệp Giáng Sinh** hiện trước — chạm để lật thiệp đọc lời chúc gửi mẹ Dung, Đình Phong (Nem) và Ngọc Dương (Bắp), rồi bấm "Mở quà xem chương trình".
-2. **Không gian chữ 3D đổi màu**: chữ chúc phát sáng rơi trong không gian, liên tục chuyển sắc cầu vồng, kèm tim, tuyết, sao, mặt trăng và nhạc Jingle Bells tự phát (WebAudio, không cần file nhạc).
-3. **Xoay không gian chữ**: kéo ngang để xoay cả không gian quanh trục đứng (chữ gần to, chữ xa nhỏ theo phối cảnh), kéo dọc để nghiêng góc nhìn; không gian cũng tự xoay chậm và có quán tính khi thả tay.
+2. **Đường hầm chữ đổi màu**: người xem bay xuyên đường hầm chữ phát sáng — chữ ở xa gần điểm tụ, lớn dần, vụt qua các mép màn hình — liên tục chuyển sắc cầu vồng, kèm tim, tuyết, sao, mặt trăng và nhạc Jingle Bells tự phát (WebAudio, không cần file nhạc). Không chạm gì thì đường hầm lắc qua lại chậm.
+3. **Xoay/lật kiểu trang gốc**: di chuột (không cần nhấn) cũng lái góc nhìn; kéo ngang/dọc xoay-lật cả đường hầm tự do 360° không khóa góc, chữ mỏng dần thành cạnh rồi lật sang mặt sau ngược gương; thả ra thì dừng tại hướng đã kéo, không quán tính quay.
 
 Làm theo cảm hứng từ trang "chữ rơi" của Harumi Gifts Box, nội dung lời chúc tự viết riêng cho gia đình.
 
